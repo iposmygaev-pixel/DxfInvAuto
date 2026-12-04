@@ -202,9 +202,12 @@
     <DockPanel>
 
         <!-- ===================== Лента команд =====================
-             Вкладки по назначению, как в Inventor: «Главная» — собрать список, отметить, выгрузить;
-             «Развертки» — проверить развертки и линии гиба; «Вид» — колонки, сортировка, панели;
-             «Настройки» — параметры выгрузки и приложения. Открытая вкладка запоминается. -->
+             «Главная» — весь рабочий цикл на одной вкладке, слева направо: собрать список → отметить →
+             развертки → настроить выделенные детали (линии гиба, маркировка, материал) → проверить и выгрузить.
+             Выделение в списке и настройка деталей не требуют переключать вкладки.
+             «Производство» — библиотека материалов и ведомость; «Вид» — колонки, сортировка, панели;
+             «Настройки» — общие параметры (линии гиба и маркировка по умолчанию, выгрузка, приложение).
+             Открытая вкладка запоминается. -->
         <TabControl x:Name="RibbonTabs" DockPanel.Dock="Top" Style="{StaticResource RibbonTabs}">
             <TabItem Header="Главная">
                 <ScrollViewer Style="{StaticResource RibbonScroll}">
@@ -238,6 +241,42 @@
                             </StackPanel>
                         </HeaderedContentControl>
 
+                        <HeaderedContentControl Header="Развертки" Style="{StaticResource RibbonGroup}">
+                            <StackPanel Orientation="Horizontal">
+                                <Button Style="{StaticResource RibbonButton}" Tag="{StaticResource Icon.FlatView}" Click="OnOpenViewer"
+                                        ToolTip="Просмотр развертки выделенной детали: масштаб колесом мыши, перемещение мышью.&#x0a;Также — двойной щелчок по строке.">Просмотр</Button>
+                                <Button Style="{StaticResource RibbonButton}" Tag="{StaticResource Icon.FlatPattern}" Click="OnGenerateFlats"
+                                        ToolTip="Сформировать развертки отмеченных деталей для просмотра перед выгрузкой.&#x0a;DXF создаётся тем же способом, что и при выгрузке, и хранится во временной папке.">Сформировать</Button>
+                                <StackPanel Margin="2,0,0,0">
+                                    <Button Style="{StaticResource RibbonSmallButton}" Tag="{StaticResource Icon.Refresh.Small}" Click="OnRegenerateSelected"
+                                            ToolTip="Сформировать развертки выделенных строк заново, даже если они уже есть в кэше">Заново</Button>
+                                </StackPanel>
+                            </StackPanel>
+                        </HeaderedContentControl>
+
+                        <!-- Настройка деталей, выделенных в списке: всё рядом, чтобы выделить группу деталей и сразу
+                             задать ей линии гиба, маркировку и материал, не уходя с вкладки. -->
+                        <HeaderedContentControl Header="Выделенные детали" Style="{StaticResource RibbonGroup}">
+                            <StackPanel Orientation="Horizontal">
+                                <Button Style="{StaticResource RibbonButton}" Tag="{StaticResource Icon.BendLines}" Click="OnBendSelected"
+                                        ToolTip="Свои параметры линий гиба для выделенных деталей (все линии детали)">Линии гиба</Button>
+                                <Button Style="{StaticResource RibbonButton}" Tag="{StaticResource Icon.BendLinesEach}" Click="OnBendLines"
+                                        ToolTip="Настроить линии гиба выделенной детали по отдельности">По линиям</Button>
+                                <Button Style="{StaticResource RibbonButton}" Tag="{StaticResource Icon.Marking}" Click="OnMarkingSelected"
+                                        ToolTip="Своя маркировка обозначением для выделенных деталей: включить, выключить, высота текста">Маркировка</Button>
+                                <Button Style="{StaticResource RibbonButton}" Tag="{StaticResource Icon.MaterialAssign}" Click="OnAssignMaterial"
+                                        ToolTip="Назначить выделенным деталям материал из библиотеки вручную">Материал</Button>
+                                <StackPanel Margin="2,0,0,0">
+                                    <Button Style="{StaticResource RibbonSmallButton}" Tag="{StaticResource Icon.Refresh.Small}" Click="OnBendReset"
+                                            ToolTip="Вернуть выделенным деталям общие параметры линий гиба&#x0a;(и для всей детали, и для отдельных линий)">Линии гиба — общие</Button>
+                                    <Button Style="{StaticResource RibbonSmallButton}" Tag="{StaticResource Icon.Refresh.Small}" Click="OnMarkingReset"
+                                            ToolTip="Вернуть выделенным деталям общую маркировку и автоматическое место текста">Маркировка — общая</Button>
+                                    <Button Style="{StaticResource RibbonSmallButton}" Tag="{StaticResource Icon.Refresh.Small}" Click="OnMaterialByThickness"
+                                            ToolTip="Снять ручное назначение: выделенные детали получат материал по умолчанию для своей толщины">Материал по толщине</Button>
+                                </StackPanel>
+                            </StackPanel>
+                        </HeaderedContentControl>
+
                         <HeaderedContentControl Header="Выгрузка DXF" Style="{StaticResource RibbonGroup}">
                             <StackPanel Orientation="Horizontal">
                                 <Button Style="{StaticResource RibbonButton}" Tag="{StaticResource Icon.Preflight}" Click="OnPreflight"
@@ -260,67 +299,12 @@
                 </ScrollViewer>
             </TabItem>
 
-            <TabItem Header="Развертки">
-                <ScrollViewer Style="{StaticResource RibbonScroll}">
-                    <StackPanel Orientation="Horizontal">
-                        <HeaderedContentControl Header="Развертки" Style="{StaticResource RibbonGroup}">
-                            <StackPanel Orientation="Horizontal">
-                                <Button Style="{StaticResource RibbonButton}" Tag="{StaticResource Icon.FlatView}" Click="OnOpenViewer"
-                                        ToolTip="Просмотр развертки выделенной детали: масштаб колесом мыши, перемещение мышью.&#x0a;Также — двойной щелчок по строке.">Просмотр</Button>
-                                <Button Style="{StaticResource RibbonButton}" Tag="{StaticResource Icon.FlatPattern}" Click="OnGenerateFlats"
-                                        ToolTip="Сформировать развертки отмеченных деталей для просмотра перед выгрузкой.&#x0a;DXF создаётся тем же способом, что и при выгрузке, и хранится во временной папке.">Сформировать развертки</Button>
-                                <StackPanel Margin="2,0,0,0">
-                                    <Button Style="{StaticResource RibbonSmallButton}" Tag="{StaticResource Icon.Refresh.Small}" Click="OnRegenerateSelected"
-                                            ToolTip="Сформировать развертки выделенных строк заново, даже если они уже есть в кэше">Заново для выделенных</Button>
-                                </StackPanel>
-                            </StackPanel>
-                        </HeaderedContentControl>
-
-                        <HeaderedContentControl Header="Линии гиба" Style="{StaticResource RibbonGroup}">
-                            <StackPanel Orientation="Horizontal">
-                                <Button Style="{StaticResource RibbonButton}" Tag="{StaticResource Icon.BendLines}" Click="OnBendSelected"
-                                        ToolTip="Свои параметры линий гиба для выделенных деталей (все линии детали)">Для выделенных</Button>
-                                <Button Style="{StaticResource RibbonButton}" Tag="{StaticResource Icon.BendLinesEach}" Click="OnBendLines"
-                                        ToolTip="Настроить линии гиба выделенной детали по отдельности">По линиям</Button>
-                                <StackPanel Margin="2,0,0,0">
-                                    <Button Style="{StaticResource RibbonSmallButton}" Tag="{StaticResource Icon.Settings.Small}" Click="OnBendDefaults"
-                                            ToolTip="Параметры линий гиба для всех деталей без своих настроек">По умолчанию</Button>
-                                    <Button Style="{StaticResource RibbonSmallButton}" Tag="{StaticResource Icon.Refresh.Small}" Click="OnBendReset"
-                                            ToolTip="Вернуть выделенным деталям общие параметры (и для всей детали, и для отдельных линий)">Сбросить к общим</Button>
-                                </StackPanel>
-                            </StackPanel>
-                        </HeaderedContentControl>
-
-                        <HeaderedContentControl Header="Маркировка" Style="{StaticResource RibbonGroup}">
-                            <StackPanel Orientation="Horizontal">
-                                <Button Style="{StaticResource RibbonButton}" Tag="{StaticResource Icon.Marking}" Click="OnMarkingSelected"
-                                        ToolTip="Своя маркировка обозначением для выделенных деталей: включить, выключить, высота текста">Для выделенных</Button>
-                                <StackPanel Margin="2,0,0,0">
-                                    <Button Style="{StaticResource RibbonSmallButton}" Tag="{StaticResource Icon.Settings.Small}" Click="OnMarkingDefaults"
-                                            ToolTip="Маркировка обозначением для всех деталей без своих настроек (по умолчанию выключена)">По умолчанию</Button>
-                                    <Button Style="{StaticResource RibbonSmallButton}" Tag="{StaticResource Icon.Refresh.Small}" Click="OnMarkingReset"
-                                            ToolTip="Вернуть выделенным деталям общую маркировку и автоматическое место текста">Сбросить к общим</Button>
-                                </StackPanel>
-                            </StackPanel>
-                        </HeaderedContentControl>
-                    </StackPanel>
-                </ScrollViewer>
-            </TabItem>
-
             <TabItem Header="Производство">
                 <ScrollViewer Style="{StaticResource RibbonScroll}">
                     <StackPanel Orientation="Horizontal">
                         <HeaderedContentControl Header="Материал" Style="{StaticResource RibbonGroup}">
-                            <StackPanel Orientation="Horizontal">
-                                <Button Style="{StaticResource RibbonButton}" Tag="{StaticResource Icon.MaterialLibrary}" Click="OnMaterialLibrary"
-                                        ToolTip="Материалы листа: наименование, толщина, плотность, материал по умолчанию для толщины.&#x0a;Импорт и экспорт в Excel (CSV) или XML.">Библиотека материалов</Button>
-                                <Button Style="{StaticResource RibbonButton}" Tag="{StaticResource Icon.MaterialAssign}" Click="OnAssignMaterial"
-                                        ToolTip="Назначить выделенным деталям материал из библиотеки вручную">Назначить материал</Button>
-                                <StackPanel Margin="2,0,0,0">
-                                    <Button Style="{StaticResource RibbonSmallButton}" Tag="{StaticResource Icon.Refresh.Small}" Click="OnMaterialByThickness"
-                                            ToolTip="Снять ручное назначение: выделенные детали получат материал по умолчанию для своей толщины">По толщине</Button>
-                                </StackPanel>
-                            </StackPanel>
+                            <Button Style="{StaticResource RibbonButton}" Tag="{StaticResource Icon.MaterialLibrary}" Click="OnMaterialLibrary"
+                                    ToolTip="Материалы листа: наименование, толщина, плотность, материал по умолчанию для толщины.&#x0a;Импорт и экспорт в Excel (CSV) или XML.">Библиотека материалов</Button>
                         </HeaderedContentControl>
 
                         <HeaderedContentControl Header="Отчёт" Style="{StaticResource RibbonGroup}">
@@ -361,6 +345,16 @@
             <TabItem Header="Настройки">
                 <ScrollViewer Style="{StaticResource RibbonScroll}">
                     <StackPanel Orientation="Horizontal">
+                        <!-- Общие настройки задаются редко — им не место рядом с ежедневными командами. -->
+                        <HeaderedContentControl Header="Для всех деталей" Style="{StaticResource RibbonGroup}">
+                            <StackPanel Orientation="Horizontal">
+                                <Button Style="{StaticResource RibbonButton}" Tag="{StaticResource Icon.BendLines}" Click="OnBendDefaults"
+                                        ToolTip="Параметры линий гиба для всех деталей без своих настроек">Линии гиба</Button>
+                                <Button Style="{StaticResource RibbonButton}" Tag="{StaticResource Icon.Marking}" Click="OnMarkingDefaults"
+                                        ToolTip="Маркировка обозначением для всех деталей без своих настроек (по умолчанию выключена)">Маркировка</Button>
+                            </StackPanel>
+                        </HeaderedContentControl>
+
                         <HeaderedContentControl Header="Выгрузка" Style="{StaticResource RibbonGroup}">
                             <Button Style="{StaticResource RibbonButton}" Tag="{StaticResource Icon.Settings}" Click="OnSettings"
                                     ToolTip="Папка, имена файлов, способ выгрузки DXF, раскладка по толщине">Параметры выгрузки</Button>
@@ -475,9 +469,14 @@
                                 <MenuItem Header="Показать файл детали в проводнике" Click="OnRevealPart" />
                                 <MenuItem Header="Просмотр развертки" Click="OnOpenViewer" FontWeight="SemiBold" />
                                 <MenuItem Header="Сформировать развертку заново" Click="OnRegenerateSelected" />
+                                <Separator />
+                                <MenuItem Header="Линии гиба…" Click="OnBendSelected" />
                                 <MenuItem Header="Линии гиба по отдельности…" Click="OnBendLines" />
                                 <MenuItem Header="Маркировка…" Click="OnMarkingSelected" />
                                 <MenuItem Header="Назначить материал…" Click="OnAssignMaterial" />
+                                <Separator />
+                                <MenuItem Header="Линии гиба — вернуть общие" Click="OnBendReset" />
+                                <MenuItem Header="Маркировка — вернуть общую" Click="OnMarkingReset" />
                                 <MenuItem Header="Материал по толщине" Click="OnMaterialByThickness" />
                                 <Separator />
                                 <MenuItem Header="Показать DXF в проводнике" Click="OnRevealDxf" />

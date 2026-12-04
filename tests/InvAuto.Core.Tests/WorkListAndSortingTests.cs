@@ -153,6 +153,25 @@ namespace InvAuto.Core.Tests
             Assert.Equal(1900, big.WindowWidth);
         }
 
+        [Theory]
+        [InlineData(0, 0)] // Главная
+        [InlineData(1, 0)] // Развертки — убрана, её команды теперь на «Главной»
+        [InlineData(2, 1)] // Производство
+        [InlineData(3, 2)] // Вид
+        [InlineData(4, 3)] // Настройки
+        public void ViewSettings_RibbonTabMovesToNewTabSetOnce(int oldTab, int newTab)
+        {
+            var settings = new SheetMetalViewSettings { RibbonTab = oldTab, RibbonVersion = 0 };
+            settings.Normalize();
+            Assert.Equal(newTab, settings.RibbonTab);
+            Assert.Equal(SheetMetalViewSettings.CurrentRibbonVersion, settings.RibbonVersion);
+
+            // Повторно номер не сдвигается: он уже в новом наборе вкладок.
+            settings.RibbonTab = 2;
+            settings.Normalize();
+            Assert.Equal(2, settings.RibbonTab);
+        }
+
         [Fact]
         public void ViewSettings_SortSurvivesSave()
         {

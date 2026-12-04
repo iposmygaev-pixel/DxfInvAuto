@@ -43,6 +43,16 @@ namespace InvAuto.Core.SheetMetal
 
         /// <summary>Открытая вкладка ленты окна (0 — «Главная»).</summary>
         public int RibbonTab { get; set; }
+
+        /// <summary>Версия набора вкладок ленты: при её смене сохранённый номер вкладки переводится на новый набор.</summary>
+        public int RibbonVersion { get; set; }
+
+        /// <summary>
+        /// Версия 2: вкладка «Развертки» убрана — её команды для выделенных деталей перешли на «Главную»,
+        /// общие настройки — в «Настройки». Было: Главная, Развертки, Производство, Вид, Настройки;
+        /// стало: Главная, Производство, Вид, Настройки.
+        /// </summary>
+        public const int CurrentRibbonVersion = 2;
         public double TreeWidth { get; set; } = 420;
         public double DetailsWidth { get; set; } = 300;
         public double WindowWidth { get; set; } = 1600;
@@ -72,6 +82,12 @@ namespace InvAuto.Core.SheetMetal
                     Columns.Insert(at < 0 ? 0 : at + 1, PartColumns.Check);
                 }
                 ColumnsVersion = CurrentColumnsVersion;
+            }
+
+            if (RibbonVersion < CurrentRibbonVersion)
+            {
+                RibbonTab = RibbonTab <= 1 ? 0 : RibbonTab - 1;
+                RibbonVersion = CurrentRibbonVersion;
             }
 
             if (LayoutVersion < CurrentLayoutVersion)
