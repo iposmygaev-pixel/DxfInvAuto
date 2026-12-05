@@ -631,8 +631,7 @@ namespace InvAuto.Core.Bends
                 return points;
             }
 
-            private static double ParseNumber(string value) =>
-                double.TryParse(value.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out double v) ? v : 0;
+            private static double ParseNumber(string value) => Preview.DxfNumber.Parse(value);
         }
 
         /// <summary>Дуга по выпуклости участка (x1; y1) → (x2; y2): центр, радиус, начальный угол и угол дуги со знаком.</summary>

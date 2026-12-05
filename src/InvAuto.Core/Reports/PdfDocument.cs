@@ -125,13 +125,14 @@ namespace InvAuto.Core.Reports
               .Append("1 begincodespacerange\n<0000> <FFFF>\nendcodespacerange\n");
             for (int i = 0; i < used.Count; i += 100)
             {
-                var chunk = used.Skip(i).Take(100).ToList();
-                sb.Append(chunk.Count).Append(" beginbfchar\n");
-                foreach (var pair in chunk)
+                int count = Math.Min(100, used.Count - i); // в одном блоке bfchar — не больше 100 записей
+                sb.Append(count).Append(" beginbfchar\n");
+                for (int k = i; k < i + count; k++)
                 {
-                    sb.Append('<').Append(pair.Key.ToString("X4")).Append("> <");
+                    var pair = used[k];
+                    sb.Append('<').Append(pair.Key.ToString("X4", CultureInfo.InvariantCulture)).Append("> <");
                     foreach (char c in char.ConvertFromUtf32(pair.Value))
-                        sb.Append(((int)c).ToString("X4"));
+                        sb.Append(((int)c).ToString("X4", CultureInfo.InvariantCulture));
                     sb.Append(">\n");
                 }
                 sb.Append("endbfchar\n");
@@ -146,7 +147,7 @@ namespace InvAuto.Core.Reports
         {
             var sb = new StringBuilder("<FEFF");
             foreach (char c in text ?? string.Empty)
-                sb.Append(((int)c).ToString("X4"));
+                sb.Append(((int)c).ToString("X4", CultureInfo.InvariantCulture));
             return sb.Append('>').ToString();
         }
 
@@ -209,7 +210,7 @@ namespace InvAuto.Core.Reports
                 var sb = new StringBuilder();
                 sb.Append("xref\n0 ").Append(_next).Append("\n0000000000 65535 f \n");
                 for (int id = 1; id < _next; id++)
-                    sb.Append(_offsets.TryGetValue(id, out long offset) ? offset.ToString("D10") + " 00000 n \n" : "0000000000 65535 f \n");
+                    sb.Append(_offsets.TryGetValue(id, out long offset) ? offset.ToString("D10", CultureInfo.InvariantCulture) + " 00000 n \n" : "0000000000 65535 f \n");
                 sb.Append($"trailer\n<< /Size {_next} /Root {catalog} 0 R /Info {info} 0 R >>\nstartxref\n{xref}\n%%EOF\n");
                 Raw(sb.ToString());
             }
@@ -285,7 +286,7 @@ namespace InvAuto.Core.Reports
                     glyph = font.Font.GlyphOf(' ');
                 if (!font.Used.ContainsKey(glyph))
                     font.Used[glyph] = cp; // первый символ глифа — для копирования текста из PDF
-                hex.Append(glyph.ToString("X4"));
+                hex.Append(glyph.ToString("X4", CultureInfo.InvariantCulture));
             }
             _content.Append("BT ").Append(Color(color ?? PdfColor.Black)).Append(" rg /").Append(font.Name).Append(' ')
                 .Append(N(size)).Append(" Tf ").Append(N(x)).Append(' ').Append(N(Y(y))).Append(" Td <")

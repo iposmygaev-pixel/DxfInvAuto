@@ -103,7 +103,6 @@ namespace InvAuto.Core.Bends
             }
         }
 
-        private static double ParseValue(string value) =>
-            double.TryParse(value.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out double v) ? v : 0;
+        private static double ParseValue(string value) => Preview.DxfNumber.Parse(value);
     }
 }

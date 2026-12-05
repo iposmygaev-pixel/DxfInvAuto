@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -105,7 +106,7 @@ namespace InvAuto.Core.Maintenance
             if (!Directory.Exists(full))
                 return new CleanupPlan(full, files, skipped);
 
-            var allowed = new HashSet<string>(extensions.Select(e => e.StartsWith(".") ? e : "." + e), StringComparer.OrdinalIgnoreCase);
+            var allowed = new HashSet<string>(extensions.Select(e => e.StartsWith(".", StringComparison.Ordinal) ? e : "." + e), StringComparer.OrdinalIgnoreCase);
             var pending = new Stack<string>();
             pending.Push(full);
             while (pending.Count > 0)
@@ -201,8 +202,8 @@ namespace InvAuto.Core.Maintenance
             if (bytes < 1024)
                 return bytes + " Б";
             if (bytes < 1024 * 1024)
-                return (bytes / 1024.0).ToString("0.#") + " КБ";
-            return (bytes / 1024.0 / 1024.0).ToString("0.#") + " МБ";
+                return (bytes / 1024.0).ToString("0.#", CultureInfo.CurrentCulture) + " КБ";
+            return (bytes / 1024.0 / 1024.0).ToString("0.#", CultureInfo.CurrentCulture) + " МБ";
         }
 
         private static void RemoveEmptySubfolders(string root)

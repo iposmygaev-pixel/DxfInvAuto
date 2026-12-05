@@ -443,8 +443,7 @@ namespace InvAuto.Core.Preview
             return points;
         }
 
-        private static double Parse(string value) =>
-            double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double v) ? v : 0;
+        private static double Parse(string value) => DxfNumber.Parse(value);
 
         private static double DegToRad(double degrees) => degrees * Math.PI / 180;
 

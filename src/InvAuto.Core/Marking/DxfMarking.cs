@@ -210,9 +210,13 @@ namespace InvAuto.Core.Marking
         {
             if (text == null || _outer == null)
                 return false;
-            // Рамку не пересекает ни одна линия — значит, она целиком там же, где её центр.
-            return Clear(text.Center, text.Angle, text.Width / 2 + margin, text.Height / 2 + margin) && OnMetal(text.Center);
+            return FitsBox(text.Center, text.Angle, text.Width, text.Height, margin);
         }
+
+        /// <summary>Рамка w × h с центром center под углом angle — на металле и с отступом margin от всех линий.</summary>
+        private bool FitsBox(Point2 center, double angle, double w, double h, double margin) =>
+            // Рамку не пересекает ни одна линия — значит, она целиком там же, где её центр.
+            Clear(center, angle, w / 2 + margin, h / 2 + margin) && OnMetal(center);
 
         /// <summary>Место для текста; null — не помещается.</summary>
         public FlatText Place(string text, MarkingOptions options)
@@ -223,31 +227,65 @@ namespace InvAuto.Core.Marking
 
             var center = Center;
             double size = Math.Max(_outer.MaxX - _outer.MinX, _outer.MaxY - _outer.MinY);
+            var keys = new List<double>();
+            var points = new List<Point2>();
             for (double h = o.Height; h >= o.MinHeight - 1e-9; h = h > o.MinHeight + 1e-9 ? Math.Max(o.MinHeight, h * 0.8) : 0)
             {
                 double w = DxfMarking.TextWidth(text, h);
-                foreach (bool vertical in new[] { false, true })
+                for (int turn = 0; turn < 2; turn++)
                 {
+                    bool vertical = turn == 1;
                     double bw = vertical ? h : w, bh = vertical ? w : h; // габарит текста
                     double step = Math.Max(h / 4, size / 120);
-                    var candidates = new List<(double X, double Y, double D)>();
+                    keys.Clear();
+                    points.Clear();
+                    // Центр габарита — тоже кандидат (первым): у симметричных деталей текст встаёт точно посередине.
+                    keys.Add(-1);
+                    points.Add(center);
                     for (double x = _outer.MinX + bw / 2; x <= _outer.MaxX - bw / 2 + 1e-9; x += step)
                         for (double y = _outer.MinY + bh / 2; y <= _outer.MaxY - bh / 2 + 1e-9; y += step)
-                            candidates.Add((x, y, (x - center.X) * (x - center.X) + (y - center.Y) * (y - center.Y)));
-                    // Центр габарита — тоже кандидат: у симметричных деталей текст встаёт точно посередине.
-                    candidates.Add((center.X, center.Y, -1));
+                        {
+                            keys.Add((x - center.X) * (x - center.X) + (y - center.Y) * (y - center.Y));
+                            points.Add(new Point2(x, y));
+                        }
 
-                    foreach (var c in candidates.OrderBy(c => c.D))
+                    // Ближе к центру — раньше. Сортировка массивов в разы быстрее OrderBy, а объект текста
+                    // создаётся только для найденного места: кандидатов — тысячи.
+                    var keyArray = keys.ToArray();
+                    var pointArray = points.ToArray();
+                    var order = new int[keyArray.Length];
+                    for (int i = 0; i < order.Length; i++)
+                        order[i] = i;
+                    Array.Sort(keyArray, order); // ключи с одинаковым расстоянием — в порядке перебора (индекс решает ниже)
+                    StableTies(keyArray, order);
+                    double angle = vertical ? 90 : 0;
+                    foreach (int i in order)
                     {
-                        var candidate = DxfMarking.At(text, c.X, c.Y, h, vertical ? 90 : 0);
-                        if (Fits(candidate, o.Margin))
-                            return candidate;
+                        if (FitsBox(pointArray[i], angle, w, h, o.Margin))
+                            return DxfMarking.At(text, pointArray[i].X, pointArray[i].Y, h, angle);
                     }
                 }
                 if (h <= o.MinHeight + 1e-9)
                     break;
             }
             return null;
+        }
+
+        /// <summary>
+        /// Array.Sort неустойчив: среди кандидатов на одинаковом расстоянии от центра восстанавливаем порядок
+        /// перебора (как давал OrderBy), чтобы место маркировки не менялось от версии к версии.
+        /// </summary>
+        private static void StableTies(double[] keys, int[] order)
+        {
+            int start = 0;
+            for (int i = 1; i <= keys.Length; i++)
+            {
+                if (i < keys.Length && keys[i] == keys[start])
+                    continue;
+                if (i - start > 1)
+                    Array.Sort(order, start, i - start);
+                start = i;
+            }
         }
 
         /// <summary>Ни один отрезок не задевает прямоугольник с центром center, углом angle и полуразмерами hw × hh.</summary>

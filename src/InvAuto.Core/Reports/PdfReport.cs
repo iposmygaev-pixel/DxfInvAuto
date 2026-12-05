@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Collections.Generic;
 using System.Linq;
 using InvAuto.Core.Preview;
@@ -281,7 +282,7 @@ namespace InvAuto.Core.Reports
                 }
 
                 number++;
-                var cells = new List<string> { number.ToString() };
+                var cells = new List<string> { number.ToString(CultureInfo.InvariantCulture) };
                 if (flats)
                     cells.Add(string.Empty);
                 cells.AddRange(new[]

@@ -224,8 +224,7 @@ namespace InvAuto.Core.Materials
 
         private static MaterialLibrary ReadXml(string path)
         {
-            using (var stream = File.OpenRead(path))
-                return (MaterialLibrary)new XmlSerializer(typeof(MaterialLibrary)).Deserialize(stream) ?? new MaterialLibrary();
+            return Settings.SafeXml.Load<MaterialLibrary>(path) ?? new MaterialLibrary();
         }
 
         private static void WriteXml(string path, MaterialLibrary library)

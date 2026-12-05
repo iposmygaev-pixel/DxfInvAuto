@@ -31,8 +31,7 @@ namespace InvAuto.Core.Settings
 
             try
             {
-                using (var stream = File.OpenRead(path))
-                    return (T)new XmlSerializer(typeof(T)).Deserialize(stream) ?? new T();
+                return SafeXml.Load<T>(path) ?? new T();
             }
             catch (Exception ex)
             {

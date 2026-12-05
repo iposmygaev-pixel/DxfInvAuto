@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.IO;
 using System.Text;
 
@@ -49,7 +50,7 @@ namespace InvAuto.Core.Logging
 
         public string Folder => _folder;
 
-        public string CurrentLogFile => Path.Combine(_folder, DateTime.Now.ToString("yyyy-MM-dd") + ".log");
+        public string CurrentLogFile => Path.Combine(_folder, DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + ".log");
 
         public void Info(string message) => Write("INFO", message, null);
         public void Warn(string message) => Write("WARN", message, null);
@@ -60,7 +61,7 @@ namespace InvAuto.Core.Logging
             try
             {
                 var line = new StringBuilder()
-                    .Append(DateTime.Now.ToString("HH:mm:ss.fff")).Append(' ')
+                    .Append(DateTime.Now.ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture)).Append(' ')
                     .Append(level).Append(' ')
                     .Append(message);
                 if (ex != null)

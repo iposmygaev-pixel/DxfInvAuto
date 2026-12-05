@@ -613,8 +613,7 @@ namespace InvAuto.Core.Bends
                 return points.Count >= 2 ? new OuterShape(points, bulges, closed, isLine: false, z: Number(e, 38)) : null;
             }
 
-            private static double Parse(string value) =>
-                double.TryParse(value.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out double v) ? v : 0;
+            private static double Parse(string value) => Preview.DxfNumber.Parse(value);
 
             public IEnumerable<Pair> Write(List<Pair> entity, HandleAllocator handles) =>
                 _isLine ? WriteLine(entity, handles) : WritePolyline(entity);
