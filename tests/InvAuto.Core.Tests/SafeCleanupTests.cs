@@ -125,6 +125,52 @@ namespace InvAuto.Core.Tests
         }
 
         [Fact]
+        public void Execute_RefusesItemsOutsideRoot_AndFilesThatBecameLinks()
+        {
+            string outside = Path.Combine(_base, "outside.dxf");
+            File.WriteAllText(outside, "x");
+            string target = Path.Combine(_base, "target.dxf");
+            File.WriteAllText(target, "x");
+            string swapped = Put("swapped.dxf");
+            var plan = SafeCleanup.Plan(_root, Suffix, "dxf");
+            var info = new FileInfo(outside);
+            var forged = new CleanupPlan(plan.Root,
+                plan.Files.Concat(new[] { new CleanupItem(outside, @"..\outside.dxf", info.Length, info.LastWriteTimeUtc) }).ToList(),
+                plan.Skipped);
+
+            File.Delete(swapped);
+            try
+            {
+                File.CreateSymbolicLink(swapped, target);
+            }
+            catch (Exception)
+            {
+                return; // нет прав на ссылки — проверка ссылок не выполняется
+            }
+
+            var result = SafeCleanup.Execute(forged);
+
+            Assert.Contains(result.Failed, f => f.Path == @"..\outside.dxf" && f.Reason.Contains("вне папки"));
+            Assert.Contains(result.Failed, f => f.Path == "swapped.dxf" && f.Reason.Contains("ссылкой"));
+            Assert.True(File.Exists(outside));
+            Assert.True(File.Exists(target));
+            Assert.Equal(0, result.Deleted);
+        }
+
+        [Fact]
+        public void Measure_CountsFilesAndBytes()
+        {
+            Put("a.dxf", "12345");
+            Put(Path.Combine("s", "b.dxf"), "123");
+            Put("c.txt", "1234567");
+
+            var (files, bytes) = SafeCleanup.Measure(_root, Suffix, "dxf");
+
+            Assert.Equal(2, files);
+            Assert.Equal(8, bytes);
+        }
+
+        [Fact]
         public void Plan_DoesNotFollowFolderLinks()
         {
             string outside = Path.Combine(_base, "Важное");
