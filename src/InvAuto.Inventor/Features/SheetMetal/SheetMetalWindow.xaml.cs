@@ -137,21 +137,12 @@ namespace InvAuto.Features.SheetMetal
             ? _document.DisplayName
             : Path.GetFileNameWithoutExtension(_document.FullFileName);
 
-        private string DefaultOutputFolder
-        {
-            get
-            {
-                string dir = string.IsNullOrEmpty(_document.FullFileName) ? null : Path.GetDirectoryName(_document.FullFileName);
-                if (string.IsNullOrEmpty(dir))
-                    dir = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
-                return Path.Combine(dir, "DXF");
-            }
-        }
+        private string DefaultOutputFolder => ExportNaming.DefaultOutputFolder(
+            _document.FullFileName, Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory));
 
-        private string OutputFolder =>
-            string.IsNullOrWhiteSpace(_exportSettings.OutputFolder) ? DefaultOutputFolder : _exportSettings.OutputFolder;
+        private string OutputFolder => ExportNaming.OutputFolder(_exportSettings, DefaultOutputFolder);
 
-        private int ProductQuantity => Math.Max(1, _exportSettings.QuantityMultiplier);
+        private int ProductQuantity => Core.SheetMetal.ProductQuantity.Normalize(_exportSettings.QuantityMultiplier);
 
         #region Дерево состава
 
@@ -176,17 +167,8 @@ namespace InvAuto.Features.SheetMetal
             SetStatus(DefaultStatus() + (gone > 0 ? $" · убрано из списка (больше нет в изделии): {gone}" : string.Empty));
         }
 
-        private string DefaultStatus()
-        {
-            int total = _originals.Count;
-            int withoutFlat = _originals.Values.Count(p => !p.HasFlatPattern);
-            string text = $"Листовых деталей в изделии: {total}";
-            if (withoutFlat > 0)
-                text += $", без развертки: {withoutFlat}";
-            if (_list.Count == 0)
-                text += " · двойной щелчок по узлу дерева добавляет его детали в список";
-            return text;
-        }
+        private string DefaultStatus() =>
+            PartListText.Structure(_originals.Count, _originals.Values.Count(p => !p.HasFlatPattern), _list.Count == 0);
 
         private void OnTreeToggle(object sender, RoutedEventArgs e)
         {
@@ -288,12 +270,7 @@ namespace InvAuto.Features.SheetMetal
             }
             ListChanged();
 
-            if (known.Count == 0)
-                SetStatus($"В «{source}» нет листовых деталей");
-            else if (newRows.Count == 0)
-                SetStatus($"Детали из «{source}» уже в списке ({already})");
-            else
-                SetStatus($"Добавлено в список из «{source}»: {newRows.Count}" + (already > 0 ? $", уже были в списке: {already}" : string.Empty));
+            SetStatus(PartListText.Added(source, known.Count, newRows.Count, already));
         }
 
         private void RemoveFromList(IReadOnlyList<PartRow> rows)
@@ -303,7 +280,6 @@ namespace InvAuto.Features.SheetMetal
 
             // После удаления выделяется строка, стоявшая на месте первой удалённой, — как в проводнике.
             var before = VisibleRows.ToList();
-            int index = rows.Select(r => before.IndexOf(r)).Where(i => i >= 0).DefaultIfEmpty(-1).Min();
             _list.Remove(rows.Select(r => r.Part.FullFileName));
             foreach (var row in rows)
             {
@@ -313,9 +289,10 @@ namespace InvAuto.Features.SheetMetal
             }
 
             var visible = VisibleRows.ToList();
-            if (visible.Count > 0 && index >= 0)
+            int index = ListSelection.AfterRemoval(before, rows, visible.Count);
+            if (index >= 0)
             {
-                var next = visible[Math.Min(index, visible.Count - 1)];
+                var next = visible[index];
                 PartsGrid.SelectedItem = next;
                 PartsGrid.ScrollIntoView(next);
             }
@@ -434,13 +411,9 @@ namespace InvAuto.Features.SheetMetal
 
         private bool FilterRow(object item)
         {
-            string text = SearchBox.Text.Trim();
-            if (text.Length == 0)
-                return true;
             var row = (PartRow)item;
-            return new[] { row.FileName, row.PartNumber, row.Description, row.Material }
-                .Concat(row.Part.CustomProperties.Values)
-                .Any(v => v != null && v.IndexOf(text, StringComparison.OrdinalIgnoreCase) >= 0);
+            return PartSearch.Matches(SearchBox.Text, new[] { row.FileName, row.PartNumber, row.Description, row.Material }
+                .Concat(row.Part.CustomProperties.Values));
         }
 
         private IEnumerable<PartRow> VisibleRows => _rowsView.Cast<PartRow>();
@@ -453,11 +426,7 @@ namespace InvAuto.Features.SheetMetal
 
         private void UpdateCounter()
         {
-            int visible = VisibleRows.Count();
-            string text = $"В списке {_rows.Count} · отмечено {_rows.Count(r => r.IsChecked)}";
-            if (visible != _rows.Count)
-                text += $" · показано {visible}";
-            CounterText.Text = text;
+            CounterText.Text = PartListText.Counter(_rows.Count, _rows.Count(r => r.IsChecked), VisibleRows.Count());
         }
 
         private void SetChecked(IEnumerable<PartRow> rows, bool value)
@@ -672,10 +641,7 @@ namespace InvAuto.Features.SheetMetal
                 case PartColumns.Flat:
                 case PartColumns.FlatState: return r => r.HasFlatPattern;
                 // Габариты — по большей стороне, при равенстве — по меньшей.
-                case PartColumns.FlatSize:
-                    return r => r.FlatLength > 0
-                        ? Math.Round(Math.Max(r.FlatLength, r.FlatWidth), 3) * 1e6 + Math.Min(r.FlatLength, r.FlatWidth)
-                        : (object)null;
+                case PartColumns.FlatSize: return r => PartSortKeys.FlatSize(r.FlatLength, r.FlatWidth);
                 default: return null;
             }
         }
@@ -970,8 +936,16 @@ namespace InvAuto.Features.SheetMetal
             await GenerateFlatsAsync(rows, force: false);
         }
 
-        private async void OnRegenerateSelected(object sender, RoutedEventArgs e) =>
-            await GenerateFlatsAsync(SelectedRows, force: true);
+        private async void OnRegenerateSelected(object sender, RoutedEventArgs e)
+        {
+            var rows = SelectedRows;
+            if (rows.Count == 0)
+            {
+                SetStatus("Выделите детали в списке, чтобы сформировать их развертки заново");
+                return;
+            }
+            await GenerateFlatsAsync(rows, force: true);
+        }
 
         /// <summary>Формирует развертки (DXF в кэш) тем же способом, что и выгрузка, и показывает их.</summary>
         private async Task GenerateFlatsAsync(List<PartRow> rows, bool force)
@@ -991,7 +965,7 @@ namespace InvAuto.Features.SheetMetal
                 row.ApplyPreview(FlatPreview.NoFlatPattern);
             if (todo.Count == 0)
             {
-                SetStatus("Развертки отмеченных деталей уже сформированы");
+                SetStatus(rows.Count == 1 ? $"Развертка «{rows[0].FileName}» уже сформирована" : "Развертки этих деталей уже сформированы");
                 return;
             }
 
@@ -1041,9 +1015,7 @@ namespace InvAuto.Features.SheetMetal
                 SetBusy(false, 0);
             }
 
-            SetStatus($"Сформировано разверток: {ok}" +
-                      (failed > 0 ? $", ошибок: {failed} (причина — в подсказке ячейки и в логе)" : string.Empty) +
-                      (_cancelRequested ? " · остановлено" : string.Empty));
+            SetStatus(PartListText.FlatsGenerated(ok, failed, _cancelRequested));
             if (PartsGrid.SelectedItem is PartRow selected)
                 ShowDetails(selected);
             StartPreviewLoading();
@@ -1070,11 +1042,7 @@ namespace InvAuto.Features.SheetMetal
         #region Линии гиба
 
         /// <summary>Слои линий гиба: стандартные слои Inventor и переименованные в параметрах выгрузки.</summary>
-        private IReadOnlyCollection<string> BendLayers =>
-            DxfBendProcessor.DefaultLayers
-                .Concat(new[] { _exportSettings.BendUpLayer, _exportSettings.BendDownLayer }.Where(l => !string.IsNullOrWhiteSpace(l)))
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .ToList();
+        private IReadOnlyCollection<string> BendLayers => _exportSettings.EffectiveBendLayers();
 
         private void ApplyBends(PartRow row)
         {
@@ -1260,6 +1228,8 @@ namespace InvAuto.Features.SheetMetal
 
         private void OnMarkingReset(object sender, RoutedEventArgs e)
         {
+            if (_busy)
+                return;
             var rows = SelectedRows.Where(r => r.MarkingPersonal || r.MarkingPosition != null).ToList();
             if (rows.Count == 0)
             {
@@ -1371,6 +1341,8 @@ namespace InvAuto.Features.SheetMetal
 
         private void OnBendReset(object sender, RoutedEventArgs e)
         {
+            if (_busy)
+                return;
             var rows = SelectedRows.Where(r => r.BendsPersonal || r.PersonalLineCount > 0).ToList();
             if (rows.Count == 0)
             {
@@ -1559,7 +1531,7 @@ namespace InvAuto.Features.SheetMetal
             try
             {
                 Directory.CreateDirectory(folder);
-                string path = Path.Combine(folder, $"Отчет_{AssemblyName}_{DateTime.Now.ToString("yyyy-MM-dd_HH-mm", CultureInfo.InvariantCulture)}.csv");
+                string path = Path.Combine(folder, ExportSummary.CsvReportName(AssemblyName, DateTime.Now));
                 CsvReport.Write(path, results, _exportSettings.QuantityMultiplier);
                 return path;
             }
@@ -1572,28 +1544,15 @@ namespace InvAuto.Features.SheetMetal
 
         private void Summarize(List<ExportResult> results, string folder, string report)
         {
-            int ok = results.Count(r => r.Status == ExportStatus.Exported);
-            int skipped = results.Count(r => r.Status == ExportStatus.Skipped);
-            int failed = results.Count(r => r.Status == ExportStatus.Failed);
-
-            SetStatus($"Выгружено {ok} из {results.Count}" +
-                      (skipped > 0 ? $", пропущено {skipped}" : string.Empty) +
-                      (failed > 0 ? $", ошибок {failed}" : string.Empty) +
-                      $" · {folder}" +
-                      (report != null ? $" · отчёт {Path.GetFileName(report)}" : string.Empty));
-
-            if (failed > 0)
-            {
-                var lines = results.Where(r => r.Status == ExportStatus.Failed).Take(10)
-                    .Select(r => $"• {r.Part.Name}: {r.Message}");
-                ShowError($"Не удалось выгрузить деталей: {failed}\n\n{string.Join("\n", lines)}" +
-                          (failed > 10 ? "\n…" : string.Empty));
-            }
+            var summary = new ExportSummary(results);
+            SetStatus(summary.StatusLine(folder, report));
+            if (summary.FailureMessage() is string failures)
+                ShowError(failures);
         }
 
         private void Log(ExportResult result)
         {
-            string line = $"{result.Part.Name}: {CsvReport.StatusText(result.Status)} {result.FilePath} {result.Message}";
+            string line = ExportSummary.LogLine(result);
             if (result.Status == ExportStatus.Failed)
                 _context.Log.Error(line);
             else
@@ -1617,7 +1576,7 @@ namespace InvAuto.Features.SheetMetal
 
         private void OnProductQuantityChanged(object sender, RoutedEventArgs e)
         {
-            if (!int.TryParse(ProductQuantityBox.Text.Trim(), NumberStyles.Integer, CultureInfo.CurrentCulture, out int value) || value < 1 || value > 100000)
+            if (!Core.SheetMetal.ProductQuantity.TryParse(ProductQuantityBox.Text, CultureInfo.CurrentCulture, out int value))
             {
                 ProductQuantityBox.Text = ProductQuantity.ToString(CultureInfo.InvariantCulture);
                 return;
@@ -1769,7 +1728,7 @@ namespace InvAuto.Features.SheetMetal
             catch (UnauthorizedAccessException)
             {
             }
-            return ticks.ToString(CultureInfo.InvariantCulture) + (dirty ? "*" : string.Empty);
+            return PreflightDismissals.Stamp(ticks, dirty);
         }
 
         /// <summary>Отмечает пропущенные замечания; пропуски изменившихся деталей сбрасываются (и сохраняются).</summary>
@@ -1831,7 +1790,7 @@ namespace InvAuto.Features.SheetMetal
             WillCreateFlat = _exportSettings.CreateMissingFlatPatterns,
             IsModified = row.Part.IsModified,
             NeedsUpdate = row.Part.NeedsUpdate,
-            Material = row.MaterialMissing ? MaterialCheck.Missing : row.MaterialMismatch ? MaterialCheck.Mismatch : MaterialCheck.Ok,
+            Material = row.LibraryMaterial.Check,
             MaterialThickness = row.LibraryMaterial.Material?.Thickness ?? 0,
             Drawing = row.FlatPreviewState == FlatPreviewState.Ready ? row.Flat : null,
             FlatError = row.FlatPreviewState == FlatPreviewState.Failed ? row.FlatPreviewError : string.Empty,
@@ -1858,8 +1817,7 @@ namespace InvAuto.Features.SheetMetal
                 WillCreateFlat = _exportSettings.CreateMissingFlatPatterns,
                 IsModified = part.IsModified,
                 NeedsUpdate = part.NeedsUpdate,
-                Material = material.Source == MaterialSource.None ? MaterialCheck.Missing
-                    : material.ThicknessMismatch ? MaterialCheck.Mismatch : MaterialCheck.Ok,
+                Material = material.Check,
                 MaterialThickness = material.Material?.Thickness ?? 0,
                 FlatLength = part.FlatLengthMm,
                 FlatWidth = part.FlatWidthMm
@@ -2018,10 +1976,7 @@ namespace InvAuto.Features.SheetMetal
             }
 
             var totals = report.Totals();
-            string saved = string.Join(" и ", new[] { excelPath, pdfPath }.Where(p => p != null).Select(Path.GetFileName));
-            SetStatus($"Ведомость сохранена: {saved} · позиций {totals.Positions}, деталей {totals.Quantity}" +
-                      (totals.Mass is double mass ? $", масса {mass:0.##} кг" : string.Empty) +
-                      (totals.Incomplete > 0 ? $" · без данных: {totals.Incomplete} поз. (см. замечания)" : string.Empty));
+            SetStatus(ReportNotes.Saved(new[] { excelPath, pdfPath }.Where(p => p != null).Select(Path.GetFileName), totals));
             _context.Log.Info($"Ведомость: {excelPath} {pdfPath}, позиций {totals.Positions}");
 
             if (settings.OpenAfterSave)
@@ -2040,20 +1995,6 @@ namespace InvAuto.Features.SheetMetal
 
         private static ReportItem ToReportItem(PartRow row)
         {
-            var notes = new List<string>();
-            if (!row.HasFlatPattern)
-                notes.Add("нет развертки");
-            else if (row.FlatPreviewState == FlatPreviewState.Failed)
-                notes.Add("ошибка развертки: " + row.FlatPreviewError);
-            else if (row.FlatPreviewState != FlatPreviewState.Ready)
-                notes.Add("развертка не сформирована");
-            if (row.MaterialMissing)
-                notes.Add($"нет материала {row.Thickness:0.##} мм в библиотеке");
-            if (row.MaterialMismatch)
-                notes.Add($"материал {row.LibraryMaterial.Material?.Thickness:0.##} мм, деталь {row.Thickness:0.##} мм");
-            if (row.Metrics != null && row.Metrics.OpenChains > 0)
-                notes.Add($"разрыв контура: {row.Metrics.OpenChains} шт.");
-
             return new ReportItem
             {
                 Key = row.FilePath,
@@ -2070,7 +2011,8 @@ namespace InvAuto.Features.SheetMetal
                 CutLength = row.CutLengthM,
                 Pierces = row.Pierces,
                 Flat = row.Flat,
-                Note = string.Join("; ", notes)
+                Note = ReportNotes.For(row.HasFlatPattern, row.FlatPreviewState, row.FlatPreviewError, row.LibraryMaterial,
+                    row.Thickness, row.Metrics?.OpenChains ?? 0)
             };
         }
 
@@ -2277,8 +2219,7 @@ namespace InvAuto.Features.SheetMetal
                 _list.Add(present);
                 RebuildRows();
                 int missing = saved.Count - present.Count;
-                SetStatus($"Восстановлен сохранённый список: {present.Count} дет." +
-                          (missing > 0 ? $" Больше нет в сборке: {missing}." : string.Empty));
+                SetStatus(PartListText.Restored(present.Count, missing));
             }
             catch (Exception ex)
             {

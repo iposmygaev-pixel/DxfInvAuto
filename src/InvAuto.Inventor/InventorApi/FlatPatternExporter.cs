@@ -65,7 +65,7 @@ namespace InvAuto.InventorApi
                     definition.Unfold();
                     definition.FlatPattern.ExitEdit();
                     info.HasFlatPattern = true;
-                    note = "развертка создана автоматически, сохраните деталь";
+                    note = ExportNotes.FlatCreated;
                 }
 
                 if (IO.File.Exists(path) && !_settings.OverwriteExisting)
@@ -86,13 +86,7 @@ namespace InvAuto.InventorApi
                         MarkingText = info.PartNumber,
                         MarkingPosition = MarkingPosition?.Invoke(info)
                     });
-                    var marking = marked.Status;
-                    if (marked.Conflict)
-                        note = Join(note, "маркировка задевает контур");
-                    else if (marking == MarkingStatus.NoRoom)
-                        note = Join(note, "маркировка не помещается");
-                    else if (marking == MarkingStatus.NoText)
-                        note = Join(note, "нет обозначения для маркировки");
+                    note = ExportNotes.Join(note, ExportNotes.Marking(marked));
                 }
                 finally
                 {
@@ -107,8 +101,6 @@ namespace InvAuto.InventorApi
                 return new ExportResult(info, ExportStatus.Failed, path, ex.Message);
             }
         }
-
-        private static string Join(string a, string b) => a.Length == 0 ? b : a + "; " + b;
 
         private string BuildPath(SheetMetalPart info)
         {

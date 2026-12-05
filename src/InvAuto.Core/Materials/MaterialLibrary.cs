@@ -203,6 +203,31 @@ namespace InvAuto.Core.Materials
         /// <summary>Назначенный вручную материал другой толщины, чем деталь.</summary>
         public bool ThicknessMismatch { get; }
 
+        /// <summary>Итог для проверки перед выгрузкой: материала нет, толщина не совпадает или всё в порядке.</summary>
+        public Preflight.MaterialCheck Check =>
+            Source == MaterialSource.None ? Preflight.MaterialCheck.Missing
+            : ThicknessMismatch ? Preflight.MaterialCheck.Mismatch
+            : Preflight.MaterialCheck.Ok;
+
+        /// <summary>Подсказка к материалу детали: откуда он и что не так.</summary>
+        public string Describe(double partThickness)
+        {
+            var culture = System.Globalization.CultureInfo.CurrentCulture;
+            switch (Source)
+            {
+                case MaterialSource.None:
+                    return string.Format(culture,
+                        "В библиотеке нет материала толщиной {0:0.##} мм — добавьте его или назначьте вручную", partThickness);
+                case MaterialSource.Manual:
+                    return string.Format(culture, "Назначен вручную: {0}, {1:0.##} мм, {2:0.#} кг/м³", Material.Name, Material.Thickness, Material.Density) +
+                           (ThicknessMismatch
+                               ? string.Format(culture, "\nТолщина материала не совпадает с толщиной детали ({0:0.##} мм); масса считается по толщине детали", partThickness)
+                               : string.Empty);
+                default:
+                    return string.Format(culture, "По толщине детали: {0}, {1:0.#} кг/м³", Material.Name, Material.Density);
+            }
+        }
+
         /// <summary>
         /// Материал детали: назначенный вручную (если он ещё есть в библиотеке), иначе — по умолчанию для толщины.
         /// </summary>

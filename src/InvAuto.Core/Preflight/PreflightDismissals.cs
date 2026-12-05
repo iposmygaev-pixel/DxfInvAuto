@@ -26,6 +26,13 @@ namespace InvAuto.Core.Preflight
     {
         public const string Key = "SheetMetal.PreflightDismissed";
 
+        /// <summary>
+        /// Отпечаток версии детали: дата сохранения файла и «*», если в Inventor есть несохранённые изменения.
+        /// Деталь сохранили или начали править — отпечаток другой, и её пропуски сбрасываются.
+        /// </summary>
+        public static string Stamp(long lastWriteTicks, bool dirty) =>
+            lastWriteTicks.ToString(System.Globalization.CultureInfo.InvariantCulture) + (dirty ? "*" : string.Empty);
+
         /// <summary>Пустой по умолчанию: XmlSerializer дописывает элементы.</summary>
         public List<DismissedIssues> Parts { get; set; } = new List<DismissedIssues>();
 

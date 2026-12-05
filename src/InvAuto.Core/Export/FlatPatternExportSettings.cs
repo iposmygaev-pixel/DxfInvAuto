@@ -1,3 +1,7 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
 namespace InvAuto.Core.Export
 {
     public enum DxfExportMethod
@@ -54,5 +58,15 @@ namespace InvAuto.Core.Export
         public bool OverwriteExisting { get; set; } = true;
         public bool WriteCsvReport { get; set; } = true;
         public bool OpenFolderAfterExport { get; set; } = true;
+
+        /// <summary>
+        /// Слои, отрезки на которых считаются линиями гиба: стандартные слои Inventor и переименованные здесь
+        /// (без повторов, регистр не важен).
+        /// </summary>
+        public IReadOnlyCollection<string> EffectiveBendLayers() =>
+            Bends.DxfBendProcessor.DefaultLayers
+                .Concat(new[] { BendUpLayer, BendDownLayer }.Where(l => !string.IsNullOrWhiteSpace(l)).Select(l => l.Trim()))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
     }
 }

@@ -13,6 +13,22 @@ namespace InvAuto.Core.Export
         private static readonly Regex SpaceRun = new Regex(@"[\s-]*\s[\s-]*", RegexOptions.Compiled);
 
         /// <summary>Имя файла без расширения: шаблон, недопустимые символы → «_», пробелы → «-».</summary>
+        /// <summary>
+        /// Папка выгрузки по умолчанию: «DXF» рядом с файлом сборки, а у несохранённой сборки — в fallbackFolder
+        /// (рабочий стол).
+        /// </summary>
+        public static string DefaultOutputFolder(string assemblyPath, string fallbackFolder)
+        {
+            string dir = string.IsNullOrEmpty(assemblyPath) ? null : Path.GetDirectoryName(assemblyPath);
+            if (string.IsNullOrEmpty(dir))
+                dir = fallbackFolder ?? string.Empty;
+            return Path.Combine(dir, "DXF");
+        }
+
+        /// <summary>Папка выгрузки: из настроек, а если не задана — по умолчанию.</summary>
+        public static string OutputFolder(FlatPatternExportSettings settings, string defaultFolder) =>
+            string.IsNullOrWhiteSpace(settings?.OutputFolder) ? defaultFolder : settings.OutputFolder.Trim();
+
         public static string FileName(FlatPatternExportSettings settings, IReadOnlyDictionary<string, object> values) =>
             NoSpaces(FileNameTemplate.SanitizeFileName(FileNameTemplate.Render(settings.FileNameTemplate, values)));
 

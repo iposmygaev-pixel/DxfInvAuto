@@ -30,6 +30,8 @@
   <ItemGroup>
     <!-- Позволяет собирать net48 без установленного Targeting Pack. -->
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" Condition="'$(TargetFramework)' == 'net48'" />
+    <!-- dynamic (Thumbnail, RequiresUpdate, SoftwareVersion): в .NET Framework Microsoft.CSharp не подключается сам. -->
+    <Reference Include="Microsoft.CSharp" Condition="'$(TargetFramework)' == 'net48'" />
   </ItemGroup>
 
   <ItemGroup>

@@ -277,38 +277,22 @@ namespace InvAuto.Features.SheetMetal
         public IReadOnlyList<PreflightIssue> Issues => _issues;
 
         /// <summary>Худшее замечание (без «сведений» и пропущенных); null — замечаний нет или не проверялась.</summary>
-        public IssueSeverity? WorstIssue =>
-            _issues == null ? null : _issues.Where(i => i.Counts).Select(i => (IssueSeverity?)i.Severity).Max();
+        public IssueSeverity? WorstIssue => PreflightIssueSummary.Worst(_issues);
 
         /// <summary>Сколько замечаний пропущено пользователем.</summary>
-        public int DismissedCount => _issues?.Count(i => i.Dismissed) ?? 0;
+        public int DismissedCount => PreflightIssueSummary.Dismissed(_issues);
 
         public bool CheckOk => _issues != null && WorstIssue == null;
         public bool CheckWarning => WorstIssue == IssueSeverity.Warning;
         public bool CheckError => WorstIssue == IssueSeverity.Error;
 
         /// <summary>Текст ячейки «Проверка».</summary>
-        public string CheckText
-        {
-            get
-            {
-                if (_issues == null)
-                    return string.Empty;
-                int count = _issues.Count(i => i.Counts);
-                if (count == 0)
-                    return DismissedCount > 0 ? $"Нет замечаний (пропущено: {DismissedCount})" : "Нет замечаний";
-                string first = _issues.Where(i => i.Counts).OrderByDescending(i => i.Severity).First().Message;
-                int cut = first.IndexOf(" — ", StringComparison.Ordinal);
-                return (cut > 0 ? first.Substring(0, cut) : first) + (count > 1 ? $" (+{count - 1})" : string.Empty);
-            }
-        }
+        public string CheckText => PreflightIssueSummary.ShortText(_issues);
 
-        public string CheckToolTip => _issues == null
-            ? null
-            : _issues.Count == 0 ? "Замечаний нет" : string.Join("\n", _issues.Select(i => "• " + i));
+        public string CheckToolTip => PreflightIssueSummary.ToolTip(_issues);
 
         /// <summary>Для сортировки: ошибки, затем предупреждения, затем без замечаний.</summary>
-        public int CheckRank => _issues == null ? 0 : WorstIssue == IssueSeverity.Error ? 3 : WorstIssue == IssueSeverity.Warning ? 2 : 1;
+        public int CheckRank => PreflightIssueSummary.Rank(_issues);
 
         public void ApplyIssues(IReadOnlyList<PreflightIssue> issues)
         {
@@ -337,26 +321,7 @@ namespace InvAuto.Features.SheetMetal
         public bool MaterialMismatch => _libraryMaterial.ThicknessMismatch;
 
         /// <summary>Подсказка к материалу: откуда он и что не так.</summary>
-        public string LibraryMaterialHint
-        {
-            get
-            {
-                var m = _libraryMaterial.Material;
-                switch (_libraryMaterial.Source)
-                {
-                    case MaterialSource.None:
-                        return string.Format(CultureInfo.CurrentCulture,
-                            "В библиотеке нет материала толщиной {0:0.##} мм — добавьте его или назначьте вручную", Thickness);
-                    case MaterialSource.Manual:
-                        return string.Format(CultureInfo.CurrentCulture, "Назначен вручную: {0}, {1:0.##} мм, {2:0.#} кг/м³", m.Name, m.Thickness, m.Density) +
-                               (MaterialMismatch
-                                   ? string.Format(CultureInfo.CurrentCulture, "\nТолщина материала не совпадает с толщиной детали ({0:0.##} мм); масса считается по толщине детали", Thickness)
-                                   : string.Empty);
-                    default:
-                        return string.Format(CultureInfo.CurrentCulture, "По толщине детали: {0}, {1:0.#} кг/м³", m.Name, m.Density);
-                }
-            }
-        }
+        public string LibraryMaterialHint => _libraryMaterial.Describe(Thickness);
 
         private bool HasMetrics => _metrics != null && _metrics.Pierces > 0;
 
@@ -410,21 +375,9 @@ namespace InvAuto.Features.SheetMetal
 
         public void ApplyResult(ExportResult result)
         {
-            switch (result.Status)
-            {
-                case ExportStatus.Exported:
-                    StatusKind = result.Message.Length > 0 ? RowStatus.Warning : RowStatus.Ok;
-                    Status = result.Message.Length > 0 ? "Выгружено: " + result.Message : "Выгружено";
-                    break;
-                case ExportStatus.Skipped:
-                    StatusKind = RowStatus.Warning;
-                    Status = "Пропущено: " + result.Message;
-                    break;
-                default:
-                    StatusKind = RowStatus.Error;
-                    Status = "Ошибка: " + result.Message;
-                    break;
-            }
+            var (outcome, text) = ExportSummary.RowStatus(result);
+            StatusKind = outcome == ExportOutcome.Ok ? RowStatus.Ok : outcome == ExportOutcome.Warning ? RowStatus.Warning : RowStatus.Error;
+            Status = text;
         }
     }
 }
