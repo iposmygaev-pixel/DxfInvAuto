@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Linq;
 using InvAuto.Core.Bends;
 using InvAuto.Core.Marking;
 using InvAuto.Core.Materials;

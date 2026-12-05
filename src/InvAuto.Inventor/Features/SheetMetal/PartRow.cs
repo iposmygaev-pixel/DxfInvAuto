@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.Linq;
 using System.Windows.Media;
 using InvAuto.Core.Bends;
 using InvAuto.Core.Export;
@@ -10,7 +9,6 @@ using InvAuto.Core.Materials;
 using InvAuto.Core.Preflight;
 using InvAuto.Core.Preview;
 using InvAuto.Framework.Ui;
-using InvAuto.InventorApi;
 
 namespace InvAuto.Features.SheetMetal
 {

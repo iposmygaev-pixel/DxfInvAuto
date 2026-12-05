@@ -1,7 +1,6 @@
 using System;
 using System.IO;
 using System.Linq;
-using System.Text;
 using InvAuto.Core.Export;
 using InvAuto.Core.Preview;
 using InvAuto.Core.Structure;

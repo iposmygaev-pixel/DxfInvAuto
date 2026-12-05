@@ -2,7 +2,6 @@ using System;
 using System.Globalization;
 using System.Linq;
 using InvAuto.Core.Marking;
-using InvAuto.Core.Materials;
 using InvAuto.Core.Preflight;
 using InvAuto.Framework.Ui;
 

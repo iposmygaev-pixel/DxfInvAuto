@@ -5,14 +5,12 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using System.Windows;
-using System.Windows.Controls;
 using System.Windows.Input;
 using InvAuto.Core.Flat;
 using InvAuto.Core.Marking;
 using InvAuto.Core.Measuring;
 using InvAuto.Core.Preview;
 using InvAuto.Framework.Ui;
-using InvAuto.InventorApi;
 
 namespace InvAuto.Features.SheetMetal
 {

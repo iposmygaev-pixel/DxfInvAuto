@@ -6,7 +6,6 @@ using InvAuto.Core.Formatting;
 using InvAuto.Core.Bends;
 using InvAuto.Core.Preview;
 using InvAuto.Framework.Ui;
-using InvAuto.InventorApi;
 
 namespace InvAuto.Features.SheetMetal
 {
