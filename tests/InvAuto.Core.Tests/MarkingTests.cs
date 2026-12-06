@@ -133,6 +133,24 @@ namespace InvAuto.Core.Tests
             Assert.Equal(MarkingStatus.NoRoom, DxfMarking.Apply(thin, "АПФД.В9.13.00.012", On()).Status);
         }
 
+        [Fact]
+        public void LongNarrowStrip_HoleInCenter_TextStillFitsAlongStrip()
+        {
+            // Полоса 1000×12 с отверстием Ø8 в центре. Шаг перебора по большей стороне (~8 мм) давал по ширине
+            // одну линию у края — «не помещается», хотя посередине полосы места много.
+            string strip = Rect(1000, 12).Replace("  0\r\nENDSEC\r\n  0\r\nEOF",
+                "  0\r\nCIRCLE\r\n  8\r\nIV_INTERIOR_PROFILES\r\n 10\r\n500.0\r\n 20\r\n6.0\r\n 30\r\n0.0\r\n 40\r\n4.0\r\n" +
+                "  0\r\nENDSEC\r\n  0\r\nEOF");
+            var result = DxfMarking.Apply(strip, "АБВГ.001", On(5, 2.5));
+
+            Assert.Equal(MarkingStatus.Placed, result.Status);
+            var t = result.Text;
+            Assert.Equal(5, t.Height, 9);
+            Assert.True(t.MinY >= 2 - 1e-9 && t.MaxY <= 10 + 1e-9);
+            Assert.True(t.MaxX <= 496 - 2 + 1e-9 || t.MinX >= 504 + 2 - 1e-9, "текст на отверстии");
+            Assert.True(Math.Abs(t.Center.X - 500) < 60, "текст должен быть рядом с центром");
+        }
+
         private static string Frame() => Rect(200, 100).Replace("  0\r\nENDSEC\r\n  0\r\nEOF",
             "  0\r\nLWPOLYLINE\r\n  5\r\n21\r\n330\r\n1F\r\n100\r\nAcDbEntity\r\n  8\r\nIV_INTERIOR_PROFILES\r\n100\r\nAcDbPolyline\r\n 90\r\n4\r\n 70\r\n1\r\n" +
             " 10\r\n20\r\n 20\r\n20\r\n 10\r\n180\r\n 20\r\n20\r\n 10\r\n180\r\n 20\r\n80\r\n 10\r\n20\r\n 20\r\n80\r\n" +

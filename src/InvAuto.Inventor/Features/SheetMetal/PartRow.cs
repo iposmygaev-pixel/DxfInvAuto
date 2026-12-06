@@ -255,6 +255,12 @@ namespace InvAuto.Features.SheetMetal
                 Flat = drawing;
                 BendLines = lines;
                 Marking = marking;
+                // Прошлая отрисовка падала (например, на неудачных параметрах) — теперь получилось: снимаем «ошибку».
+                if (_flatPreviewState == FlatPreviewState.Failed && Preview.State != FlatPreviewState.Failed)
+                {
+                    FlatPreviewError = Preview.Error;
+                    FlatPreviewState = Preview.State;
+                }
             }
             catch (Exception ex)
             {

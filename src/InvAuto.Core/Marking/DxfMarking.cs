@@ -227,7 +227,7 @@ namespace InvAuto.Core.Marking
                 return null;
 
             var center = Center;
-            double size = Math.Max(_outer.MaxX - _outer.MinX, _outer.MaxY - _outer.MinY);
+            double sizeX = _outer.MaxX - _outer.MinX, sizeY = _outer.MaxY - _outer.MinY;
             var keys = new List<double>();
             var points = new List<Point2>();
             for (double h = o.Height; h >= o.MinHeight - 1e-9; h = h > o.MinHeight + 1e-9 ? Math.Max(o.MinHeight, h * 0.8) : 0)
@@ -237,14 +237,19 @@ namespace InvAuto.Core.Marking
                 {
                     bool vertical = turn == 1;
                     double bw = vertical ? h : w, bh = vertical ? w : h; // габарит текста
-                    double step = Math.Max(h / 4, size / 120);
+                    // Шаг — по каждой стороне отдельно: у длинной узкой полосы шаг по длине (1/120 от 1000 мм)
+                    // перескочил бы всю её ширину, и вдоль полосы проверялась бы одна линия у края.
+                    double stepX = Math.Max(h / 4, sizeX / 120), stepY = Math.Max(h / 4, sizeY / 120);
                     keys.Clear();
                     points.Clear();
                     // Центр габарита — тоже кандидат (первым): у симметричных деталей текст встаёт точно посередине.
                     keys.Add(-1);
                     points.Add(center);
-                    for (double x = _outer.MinX + bw / 2; x <= _outer.MaxX - bw / 2 + 1e-9; x += step)
-                        for (double y = _outer.MinY + bh / 2; y <= _outer.MaxY - bh / 2 + 1e-9; y += step)
+                    // Средние линии по X и Y — тоже: сетка с шагом может их не задеть.
+                    var xs = Steps(_outer.MinX + bw / 2, _outer.MaxX - bw / 2, stepX, center.X);
+                    var ys = Steps(_outer.MinY + bh / 2, _outer.MaxY - bh / 2, stepY, center.Y);
+                    foreach (double x in xs)
+                        foreach (double y in ys)
                         {
                             keys.Add((x - center.X) * (x - center.X) + (y - center.Y) * (y - center.Y));
                             points.Add(new Point2(x, y));
@@ -270,6 +275,17 @@ namespace InvAuto.Core.Marking
                     break;
             }
             return null;
+        }
+
+        /// <summary>Значения from, from + step, … до to и середина (если она в пределах и её нет среди шагов).</summary>
+        private static List<double> Steps(double from, double to, double step, double middle)
+        {
+            var values = new List<double>();
+            for (double v = from; v <= to + 1e-9; v += step)
+                values.Add(v);
+            if (middle >= from - 1e-9 && middle <= to + 1e-9 && !values.Any(v => Math.Abs(v - middle) < 1e-9))
+                values.Add(middle);
+            return values;
         }
 
         /// <summary>
