@@ -336,6 +336,19 @@ namespace InvAuto.Core.Tests
         }
 
         [Fact]
+        public void CornerWithBrokenArcAngles_DoesNotHang()
+        {
+            // Испорченный файл: дуга контура с углом 1e300° — цикл «+= 2π» на таком угле не заканчивался.
+            string arc = "  0\r\nARC\r\n  8\r\nIV_OUTER_PROFILE\r\n 10\r\n50.0\r\n 20\r\n-50.0\r\n 30\r\n0.0\r\n" +
+                         " 40\r\n5.0\r\n 50\r\n1e300\r\n 51\r\n0.0\r\n";
+            string dxf = CornerPart(false).Replace("  0\r\nENDSEC\r\n  0\r\nEOF", arc + "  0\r\nENDSEC\r\n  0\r\nEOF");
+
+            var task = System.Threading.Tasks.Task.Run(() => DxfBendProcessor.Process(dxf, DxfBendProcessor.DefaultLayers, Ends(BendEndShape.Diamond, 6)));
+            Assert.True(task.Wait(TimeSpan.FromSeconds(20)), "обработка зависла");
+            DxfValidator.AssertValid(task.Result.Text);
+        }
+
+        [Fact]
         public void OverlappingEnds_InsidePart_OneHole()
         {
             // Две линии гиба сходятся в точке (100; 50) внутри пластины: окружности совпадают — один вырез, а не два.

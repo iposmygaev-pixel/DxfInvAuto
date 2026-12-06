@@ -367,7 +367,7 @@ namespace InvAuto.Core.Bends
             for (int i = 0; i < n; i++)
             {
                 int prev = (i - 1 + n) % n;
-                if (arc[i] < 0 || arc[i] != arc[prev] || Math.Sign(angle[i]) != Math.Sign(angle[prev]))
+                if (arc[i] < 0 || arc[i] != arc[prev] || Preview.Geometry2.Sign(angle[i]) != Preview.Geometry2.Sign(angle[prev]))
                 {
                     start = i;
                     break;
@@ -386,7 +386,7 @@ namespace InvAuto.Core.Bends
                 }
                 int from = i, circle = arc[i];
                 double sweep = 0;
-                while (done < n && arc[i] == circle && Math.Sign(angle[i]) == Math.Sign(angle[from]) && Math.Abs(sweep + angle[i]) <= Math.PI + 1e-9)
+                while (done < n && arc[i] == circle && Preview.Geometry2.Sign(angle[i]) == Preview.Geometry2.Sign(angle[from]) && Math.Abs(sweep + angle[i]) <= Math.PI + 1e-9)
                 {
                     sweep += angle[i];
                     i = (i + 1) % n;
@@ -559,9 +559,8 @@ namespace InvAuto.Core.Bends
                             return null;
                         bool full = type == "CIRCLE";
                         double start = full ? 0 : Number(e, 50) * Math.PI / 180;
-                        double sweep = full ? 2 * Math.PI : Number(e, 51) * Math.PI / 180 - start;
-                        while (sweep <= 0)
-                            sweep += 2 * Math.PI;
+                        // Не цикл «+= 2π»: на испорченном угле (1e300°) он не закончился бы никогда.
+                        double sweep = full ? 2 * Math.PI : Preview.DxfReader.Sweep(start, Number(e, 51) * Math.PI / 180);
                         circles.Add(new KnownCircle(cx, cy, r, FineStep(r)));
                         var points = ArcPoints(cx, cy, r, start, sweep);
                         if (full)

@@ -10,7 +10,9 @@ namespace InvAuto.Core.Formatting
         public static bool TryParse(string text, out double value)
         {
             string clean = new string((text ?? string.Empty).Where(c => !char.IsWhiteSpace(c)).ToArray()).Replace(',', '.');
-            return double.TryParse(clean, NumberStyles.Float, CultureInfo.InvariantCulture, out value);
+            // NaN и «∞» — не числа для толщины, плотности или срока хранения.
+            return double.TryParse(clean, NumberStyles.Float, CultureInfo.InvariantCulture, out value) &&
+                   !double.IsNaN(value) && !double.IsInfinity(value);
         }
 
         /// <summary>Число или null.</summary>

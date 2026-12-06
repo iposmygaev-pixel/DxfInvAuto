@@ -394,7 +394,7 @@ namespace InvAuto.Core.Bends
             double area = 0;
             for (int k = 0; k < v.Count; k++)
                 area += v[k].X * v[(k + 1) % v.Count].Y - v[(k + 1) % v.Count].X * v[k].Y;
-            double orientation = Math.Sign(area); // > 0 — вершины против часовой, внутренняя сторона слева
+            double orientation = Preview.Geometry2.Sign(area); // > 0 — вершины против часовой, внутренняя сторона слева
             if (orientation == 0)
                 return false;
 
@@ -817,7 +817,7 @@ namespace InvAuto.Core.Bends
         private static double Number(List<Pair> entity, int code)
         {
             foreach (var p in entity)
-                if (p.Code == code && double.TryParse(p.Value.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out double v))
+                if (p.Code == code && Preview.DxfNumber.TryParse(p.Value, out double v))
                     return v;
             return 0;
         }

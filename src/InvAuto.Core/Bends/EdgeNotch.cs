@@ -79,7 +79,7 @@ namespace InvAuto.Core.Bends
                 return null;
 
             // Сторона «внутрь»: знак векторного произведения ребра и направления внутрь.
-            double side = Math.Sign(dx * inwardY - dy * inwardX);
+            double side = Preview.Geometry2.Sign(dx * inwardY - dy * inwardX);
             if (side == 0)
                 return null; // направление внутрь вдоль ребра — линия гиба не выходит на это ребро
 

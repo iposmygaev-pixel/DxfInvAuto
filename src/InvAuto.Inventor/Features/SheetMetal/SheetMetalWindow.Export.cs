@@ -85,6 +85,9 @@ namespace InvAuto.Features.SheetMetal
                     if (result.Part.HasFlatPattern && _originals.TryGetValue(part.FullFileName, out var original) && !original.HasFlatPattern)
                     {
                         original.HasFlatPattern = true;
+                        // «Выгрузить всё» работает с копиями деталей, а строки списка построены по _productParts.
+                        if (_productParts.TryGetValue(part.FullFileName, out var listed))
+                            listed.HasFlatPattern = true;
                         _flatPreviews.Remove(part.FullFileName);
                         flatsCreated = true;
                     }

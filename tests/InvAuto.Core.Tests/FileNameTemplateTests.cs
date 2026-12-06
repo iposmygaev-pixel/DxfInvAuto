@@ -61,6 +61,30 @@ namespace InvAuto.Core.Tests
         }
 
         [Fact]
+        public void BadFormat_FallsBackToPlainValue()
+        {
+            var values = Part().ToTemplateValues();
+            // «X» для дробного числа — FormatException; выгрузка не должна падать из-за опечатки в шаблоне.
+            Assert.Equal("t3", FileNameTemplate.Render("t{Thickness:X}", values));
+        }
+
+        [Fact]
+        public void SanitizeFileName_LimitsLength_WithoutSplittingSurrogates()
+        {
+            string longName = new string('а', 300);
+            Assert.Equal(FileNameTemplate.MaxNameLength, FileNameTemplate.SanitizeFileName(longName).Length);
+
+            string emoji = new string('б', FileNameTemplate.MaxNameLength - 1) + "😀" + "хвост";
+            string cut = FileNameTemplate.SanitizeFileName(emoji);
+            Assert.Equal(FileNameTemplate.MaxNameLength - 1, cut.Length);
+            Assert.False(char.IsHighSurrogate(cut[cut.Length - 1]));
+
+            // После обрезки снова убираются пробелы и точки в конце.
+            string dots = new string('в', FileNameTemplate.MaxNameLength - 2) + ". " + "конец";
+            Assert.Equal(new string('в', FileNameTemplate.MaxNameLength - 2), FileNameTemplate.SanitizeFileName(dots));
+        }
+
+        [Fact]
         public void SanitizeRelativePath_DropsEmptyAndParentSegments()
         {
             string sep = System.IO.Path.DirectorySeparatorChar.ToString();

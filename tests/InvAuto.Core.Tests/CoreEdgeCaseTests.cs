@@ -458,6 +458,97 @@ namespace InvAuto.Core.Tests
 
         #endregion
 
+        #region Испорченные файлы и опечатки
+
+        private static FlatDrawing ReadEntities(string entities) =>
+            DxfReader.Read(new StringReader("0\nSECTION\n2\nENTITIES\n" + entities + "0\nENDSEC\n0\nEOF\n"));
+
+        [Theory]
+        [InlineData("NaN")]
+        [InlineData("Infinity")]
+        [InlineData("-Infinity")]
+        [InlineData("1e400")]
+        public void DxfNumber_NonFinite_IsZero(string text)
+        {
+            Assert.Equal(0, DxfNumber.Parse(text));
+            Assert.False(DxfNumber.TryParse(text, out _));
+        }
+
+        [Theory]
+        [InlineData(0, 90, Math.PI / 2)]
+        [InlineData(270, 90, Math.PI)]       // через 0°
+        [InlineData(30, 30, 2 * Math.PI)]    // совпадающие углы — полная окружность
+        [InlineData(0, 360, 2 * Math.PI)]
+        [InlineData(0, 1e9, 1e9 % 360 * Math.PI / 180)] // за пределами оборота — остаток, а не миллионы точек
+        public void ArcSweep_StaysWithinOneTurn(double startDeg, double endDeg, double expected)
+        {
+            double sweep = DxfReader.Sweep(startDeg * Math.PI / 180, endDeg * Math.PI / 180);
+            Assert.InRange(sweep, 1e-12, 2 * Math.PI + 1e-9);
+            Assert.Equal(expected, sweep, 6);
+        }
+
+        [Fact]
+        public void Reader_ArcAndEllipseWithHugeAngles_StayBounded()
+        {
+            var drawing = ReadEntities(
+                "0\nARC\n8\nIV_OUTER_PROFILE\n10\n0\n20\n0\n40\n5\n50\n0\n51\n1e300\n" +
+                "0\nELLIPSE\n8\nIV_OUTER_PROFILE\n10\n0\n20\n0\n11\n10\n21\n0\n40\n0.5\n41\n0\n42\n1e12\n");
+
+            Assert.Equal(2, drawing.Polylines.Count);
+            Assert.All(drawing.Polylines, p => Assert.InRange(p.Points.Count, 2, 1000));
+        }
+
+        [Fact]
+        public void Reader_NaNCoordinates_BecomeZero_AndMarkingDoesNotCrash()
+        {
+            string plate =
+                "0\nLWPOLYLINE\n8\nIV_OUTER_PROFILE\n90\n4\n70\n1\n10\n0\n20\n0\n10\n100\n20\n0\n10\n100\n20\n50\n10\n0\n20\n50\n" +
+                "0\nLINE\n8\nIV_OUTER_PROFILE\n10\nNaN\n20\n1e308\n11\n-1e308\n21\nInfinity\n";
+            var drawing = ReadEntities(plate);
+            Assert.All(drawing.Polylines.SelectMany(p => p.Points), q => Assert.True(!double.IsNaN(q.X) && !double.IsInfinity(q.Y)));
+
+            var area = new InvAuto.Core.Marking.MarkingArea(drawing);
+            Assert.True(area.HasOuter);
+        }
+
+        [Fact]
+        public void Dashed_TypoInLengths_KeepsLineWhole()
+        {
+            var o = new BendLineOptions { Mode = BendLineMode.Dashed, DashLength = 0.001, BridgeLength = 0.001 };
+            var layout = BendLineStrategies.Layout(3000, o);
+
+            Assert.Single(layout.Segments);
+            Assert.Contains("больше", layout.Description);
+
+            var byCount = new BendLineOptions { Mode = BendLineMode.Dashed, Spec = DashSpec.Count, DashCount = 1000000, DashLength = 0.0001 };
+            Assert.Single(BendLineStrategies.Layout(3000, byCount).Segments);
+
+            // Обычные значения не затронуты.
+            var normal = new BendLineOptions { Mode = BendLineMode.Dashed, DashLength = 1, BridgeLength = 1 };
+            Assert.InRange(BendLineStrategies.Layout(3000, normal).Segments.Count, 1000, 1600);
+        }
+
+        [Theory]
+        [InlineData("NaN")]
+        [InlineData("Infinity")]
+        [InlineData("∞")]
+        public void NumberText_RejectsNonFinite(string text)
+        {
+            Assert.False(InvAuto.Core.Formatting.NumberText.TryParse(text, out _));
+            Assert.Null(InvAuto.Core.Formatting.NumberText.Parse(text));
+        }
+
+        [Fact]
+        public void Geometry_Sign_NaNIsZero()
+        {
+            Assert.Equal(0, Geometry2.Sign(double.NaN));
+            Assert.Equal(1, Geometry2.Sign(0.5));
+            Assert.Equal(-1, Geometry2.Sign(-2));
+            Assert.Equal(0, Geometry2.Sign(0));
+        }
+
+        #endregion
+
         [Fact]
         public void ReportSettings_Defaults()
         {

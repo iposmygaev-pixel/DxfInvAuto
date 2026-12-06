@@ -60,6 +60,8 @@ namespace InvAuto.Features.SheetMetal
             {
                 _exportSettings = _context.Settings.Load<FlatPatternExportSettings>(ExportSettingsKey);
                 ProductQuantityBox.Text = ProductQuantity.ToString(CultureInfo.InvariantCulture);
+                foreach (var row in _rows)
+                    row.Total = row.Quantity * ProductQuantity; // «Всего» — по новому числу изделий
             }
             if (reset.Contains(BendSettingsKey))
                 _bendSettings = _context.Settings.Load<BendSettings>(BendSettingsKey);

@@ -43,7 +43,16 @@ namespace InvAuto.Core.Naming
             if (value == null)
                 return string.Empty;
             if (format != null && value is IFormattable formattable)
-                return formattable.ToString(format, CultureInfo.InvariantCulture);
+            {
+                try
+                {
+                    return formattable.ToString(format, CultureInfo.InvariantCulture);
+                }
+                catch (FormatException)
+                {
+                    // Опечатка в формате ({Thickness:X}) не должна ронять выгрузку: значение без формата.
+                }
+            }
             return Convert.ToString(value, CultureInfo.InvariantCulture);
         }
 
@@ -58,8 +67,13 @@ namespace InvAuto.Core.Naming
             StringComparer.OrdinalIgnoreCase);
 
         /// <summary>
+        /// Наибольшая длина имени: Windows допускает 255 символов, запас — на «_2», «.dxf», «.raw.dxf».
+        /// </summary>
+        public const int MaxNameLength = 200;
+
+        /// <summary>
         /// Безопасное имя файла для Windows: недопустимые символы → "_", без пробелов и точек в конце,
-        /// зарезервированные имена (CON, NUL, COM1…) получают "_" в начале.
+        /// зарезервированные имена (CON, NUL, COM1…) получают "_" в начале, длина — не больше MaxNameLength.
         /// </summary>
         public static string SanitizeFileName(string name)
         {
@@ -69,6 +83,12 @@ namespace InvAuto.Core.Naming
             var sb = new StringBuilder(name.Length);
             foreach (char c in name)
                 sb.Append(InvalidChars.Contains(c) ? '_' : c);
+            if (sb.Length > MaxNameLength)
+            {
+                // Не разрезаем суррогатную пару (эмодзи и редкие символы в описании).
+                int cut = char.IsHighSurrogate(sb[MaxNameLength - 1]) ? MaxNameLength - 1 : MaxNameLength;
+                sb.Length = cut;
+            }
 
             // Windows не любит пробелы и точки в конце имени.
             string result = sb.ToString().Trim().TrimEnd('.').TrimEnd();

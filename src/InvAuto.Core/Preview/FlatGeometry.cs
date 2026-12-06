@@ -107,6 +107,9 @@ namespace InvAuto.Core.Preview
 
     public static class Geometry2
     {
+        /// <summary>Знак числа: −1, 0 или 1. В отличие от Math.Sign, NaN (вырожденная геометрия) даёт 0, а не исключение.</summary>
+        public static int Sign(double value) => value > 0 ? 1 : value < 0 ? -1 : 0;
+
         public static double Distance(Point2 a, Point2 b)
         {
             double dx = b.X - a.X, dy = b.Y - a.Y;

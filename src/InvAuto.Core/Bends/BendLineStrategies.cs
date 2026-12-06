@@ -152,6 +152,12 @@ namespace InvAuto.Core.Bends
         /// <summary>Подогнанные прорезь и перемычка — не меньше этой доли от заданных.</summary>
         private const double MinShare = 0.5;
 
+        /// <summary>
+        /// Больше прорезей на одной линии не бывает на практике; опечатка («0,001 мм») дала бы миллионы
+        /// участков и нехватку памяти в Inventor — такая линия остаётся целой с пояснением.
+        /// </summary>
+        public const int MaxDashes = 2000;
+
         public BendLineMode Mode => BendLineMode.Dashed;
         public string Title => "Прерывистая линия";
 
@@ -167,6 +173,8 @@ namespace InvAuto.Core.Bends
             double cut = o.DashLength;
             if (count < 1 || cut <= 0 || length <= 0)
                 return BendLineLayout.Whole(length, "не заданы количество или длина — оставлена целиком");
+            if (count > MaxDashes)
+                return TooMany(length);
 
             bool cutEnds = o.Ends == DashEnds.Cut && count > 1;
             int gaps = cutEnds ? count - 1 : count + 1;
@@ -189,8 +197,11 @@ namespace InvAuto.Core.Bends
             // При прорезях по краям перемычек на одну меньше, чем прорезей; при перемычках — на одну больше.
             int GapsFor(int n) => cutEnds ? n - 1 : n + 1;
 
-            int count = (int)Math.Round(cutEnds ? (length + bridge) / (cut + bridge) : (length - bridge) / (cut + bridge),
+            double estimate = Math.Round(cutEnds ? (length + bridge) / (cut + bridge) : (length - bridge) / (cut + bridge),
                 MidpointRounding.AwayFromZero);
+            if (estimate > MaxDashes)
+                return TooMany(length);
+            int count = (int)estimate;
             int minCount = cutEnds ? 2 : 1;
             count = Math.Max(minCount, count);
 
@@ -202,6 +213,9 @@ namespace InvAuto.Core.Bends
 
             return BendLineLayout.Whole(length, "короче шаблона — оставлена целиком");
         }
+
+        private static BendLineLayout TooMany(double length) =>
+            BendLineLayout.Whole(length, $"больше {MaxDashes} прорезей — проверьте длину прорези и перемычки; оставлена целиком");
 
         private static bool Fit(double length, int count, int gaps, double cut, double bridge, DashFit fit,
             out double actualCut, out double actualBridge)

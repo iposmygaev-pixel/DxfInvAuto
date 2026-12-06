@@ -179,7 +179,8 @@ namespace InvAuto.Core.Marking
         /// <summary>Ячейки, которые задевает прямоугольник (за пределами габарита — крайние).</summary>
         private void Cells(double x0, double y0, double x1, double y1, out int i0, out int j0, out int i1, out int j1)
         {
-            int Clamp(double v) => (int)Math.Max(0, Math.Min(GridSize - 1, Math.Floor(v)));
+            // NaN (вырожденная геометрия) — в первую ячейку: (int)NaN дал бы отрицательный индекс.
+            int Clamp(double v) => double.IsNaN(v) ? 0 : (int)Math.Max(0, Math.Min(GridSize - 1, Math.Floor(v)));
             i0 = Clamp((x0 - _gridX) / _cell);
             i1 = Clamp((x1 - _gridX) / _cell);
             j0 = Clamp((y0 - _gridY) / _cell);

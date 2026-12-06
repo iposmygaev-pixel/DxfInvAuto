@@ -82,7 +82,7 @@ namespace InvAuto.Core.Preview
             public double Number(int code, double fallback = 0)
             {
                 foreach (var c in Codes)
-                    if (c.Code == code && double.TryParse(c.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double v))
+                    if (c.Code == code && DxfNumber.TryParse(c.Value, out double v))
                         return v;
                 return fallback;
             }
@@ -254,11 +254,9 @@ namespace InvAuto.Core.Preview
                 case "ARC":
                 {
                     double start = DegToRad(e.Number(50));
-                    double end = DegToRad(e.Number(51));
-                    if (end <= start)
-                        end += 2 * Math.PI;
-                    Add(Arc(e.Number(10), e.Number(20), e.Number(40), start, end - start, includeEnd: true), false);
-                    AddArc(e.Number(10), e.Number(20), e.Number(40), start, end - start);
+                    double sweep = Sweep(start, DegToRad(e.Number(51)));
+                    Add(Arc(e.Number(10), e.Number(20), e.Number(40), start, sweep, includeEnd: true), false);
+                    AddArc(e.Number(10), e.Number(20), e.Number(40), start, sweep);
                     break;
                 }
 
@@ -409,6 +407,19 @@ namespace InvAuto.Core.Preview
             return true;
         }
 
+        /// <summary>
+        /// Угол дуги от start до end против часовой, (0; 2π]: совпадающие углы — полная окружность. Углы за
+        /// пределами оборота (испорченный файл) не дают миллионы точек.
+        /// </summary>
+        internal static double Sweep(double start, double end)
+        {
+            const double turn = 2 * Math.PI;
+            double sweep = (end - start) % turn;
+            if (sweep < 0)
+                sweep += turn;
+            return sweep < 1e-12 ? turn : sweep;
+        }
+
         private static List<Point2> Arc(double cx, double cy, double r, double start, double sweep, bool includeEnd)
         {
             int steps = Math.Max(8, (int)Math.Ceiling(Math.Abs(sweep) / ArcStepRadians));
@@ -428,9 +439,7 @@ namespace InvAuto.Core.Preview
             double mx = e.Number(11), my = e.Number(21);
             double ratio = e.Number(40, 1);
             double start = e.Number(41, 0);
-            double end = e.Number(42, 2 * Math.PI);
-            if (end <= start)
-                end += 2 * Math.PI;
+            double end = start + Sweep(start, e.Number(42, 2 * Math.PI));
 
             int steps = Math.Max(16, (int)Math.Ceiling((end - start) / ArcStepRadians));
             var points = new List<Point2>(steps + 1);

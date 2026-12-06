@@ -12,7 +12,6 @@ namespace InvAuto.Core.Export
         // Серия пробелов вместе с соседними дефисами: «Деталь - 1» → «Деталь-1», а не «Деталь---1».
         private static readonly Regex SpaceRun = new Regex(@"[\s-]*\s[\s-]*", RegexOptions.Compiled);
 
-        /// <summary>Имя файла без расширения: шаблон, недопустимые символы → «_», пробелы → «-».</summary>
         /// <summary>
         /// Папка выгрузки по умолчанию: «DXF» рядом с файлом сборки, а у несохранённой сборки — в fallbackFolder
         /// (рабочий стол).
@@ -29,6 +28,7 @@ namespace InvAuto.Core.Export
         public static string OutputFolder(FlatPatternExportSettings settings, string defaultFolder) =>
             string.IsNullOrWhiteSpace(settings?.OutputFolder) ? defaultFolder : settings.OutputFolder.Trim();
 
+        /// <summary>Имя файла без расширения: шаблон, недопустимые символы → «_», пробелы → «-».</summary>
         public static string FileName(FlatPatternExportSettings settings, IReadOnlyDictionary<string, object> values) =>
             NoSpaces(FileNameTemplate.SanitizeFileName(FileNameTemplate.Render(settings.FileNameTemplate, values)));
 
