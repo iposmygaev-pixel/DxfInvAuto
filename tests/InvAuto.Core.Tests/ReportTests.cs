@@ -234,6 +234,51 @@ namespace InvAuto.Core.Tests
         }
 
         [Fact]
+        public void Excel_ControlCharactersInProperties_StillValidXml()
+        {
+            var report = Sample();
+            report.Title = "Заявка\u0001 на резку";
+            report.Items[0].Description = "Строка 1\vСтрока 2\u0000\u001F конец \uD800 одиночный суррогат 😀";
+            report.Items[0].PartNumber = "АБВ\u0008.001";
+            string path = Path.Combine(_dir, "control.xlsx");
+            ExcelReport.Write(report, path, _ => TinyPng);
+
+            using (var zip = System.IO.Compression.ZipFile.OpenRead(path))
+            {
+                foreach (var entry in zip.Entries.Where(e => e.FullName.EndsWith(".xml") || e.FullName.EndsWith(".rels")))
+                    using (var reader = new StreamReader(entry.Open()))
+                        System.Xml.Linq.XDocument.Parse(reader.ReadToEnd());
+
+                using (var details = new StreamReader(zip.GetEntry("xl/worksheets/sheet2.xml").Open()))
+                {
+                    string xml = details.ReadToEnd();
+                    Assert.Contains("Строка 1\nСтрока 2 конец  одиночный суррогат 😀", xml); // \v → перенос строки
+                    Assert.Contains("АБВ.001", xml);
+                }
+            }
+        }
+
+        [Theory]
+        [InlineData("обычный текст", "обычный текст")]
+        [InlineData("a\tb\r\nc", "a\tb\r\nc")]
+        [InlineData("x\u0001y", "xy")]
+        [InlineData("x\uFFFEy", "xy")]
+        [InlineData("😀", "😀")]
+        public void XmlSafe_DropsInvalidXmlCharacters(string text, string expected)
+        {
+            Assert.Equal(expected, XlsxWorkbook.XmlSafe(text));
+        }
+
+        [Fact]
+        public void XmlSafe_DropsLoneSurrogates()
+        {
+            // Не через InlineData: одиночный суррогат в атрибуте не переживает компиляцию.
+            Assert.Equal("x", XlsxWorkbook.XmlSafe(new string(new[] { '\uDC00', 'x' })));
+            Assert.Equal("x", XlsxWorkbook.XmlSafe(new string(new[] { 'x', '\uD83D' })));
+            Assert.Equal("ab", XlsxWorkbook.XmlSafe(new string(new[] { 'a', '\uD83D', 'b' })));
+        }
+
+        [Fact]
         public void Excel_WithoutFlats_HasNoPictureColumn()
         {
             var report = Sample();

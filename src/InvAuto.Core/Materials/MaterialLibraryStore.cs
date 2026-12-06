@@ -126,7 +126,7 @@ namespace InvAuto.Core.Materials
         {
             var library = IsCsv(path) ? FromCsv(File.ReadAllText(path)) : ReadXml(path);
             foreach (var m in library.Materials)
-                m.Name = (m.Name ?? string.Empty).Trim();
+                m.Name = Settings.SafeXml.Clean(m.Name).Trim(); // управляющие символы не дали бы сохранить библиотеку
             library.Normalize();
             return library;
         }

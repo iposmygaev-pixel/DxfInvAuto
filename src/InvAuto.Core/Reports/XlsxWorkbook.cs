@@ -177,7 +177,13 @@ namespace InvAuto.Core.Reports
                 stream.Write(data, 0, data.Length);
         }
 
-        internal static string X(string text) => SecurityElement.Escape(text ?? string.Empty) ?? string.Empty;
+        /// <summary>
+        /// Текст для XML: экранирование и удаление символов, недопустимых в XML 1.0 (управляющие символы, одиночные
+        /// суррогаты). Они бывают в iProperties — например, \x0B от Shift+Enter в Word; с ними Excel «восстанавливает» книгу.
+        /// </summary>
+        internal static string X(string text) => SecurityElement.Escape(XmlSafe(text)) ?? string.Empty;
+
+        internal static string XmlSafe(string text) => Settings.SafeXml.Clean(text);
 
         /// <summary>
         /// Шрифты: 0 обычный, 1 полужирный, 2 заголовок, 3 серый мелкий, 4 оранжевый. Заливки: 2 шапка, 3 группа.

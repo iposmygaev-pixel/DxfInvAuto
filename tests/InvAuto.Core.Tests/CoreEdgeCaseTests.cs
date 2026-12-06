@@ -269,6 +269,19 @@ namespace InvAuto.Core.Tests
         }
 
         [Fact]
+        public void Library_ImportCsvWithControlCharacters_CanBeSaved()
+        {
+            string csv = Path.Combine(_dir, "lib.csv");
+            File.WriteAllText(csv, "Сталь\u0001 08пс\u000B;2;7850;да\n", new UTF8Encoding(true));
+            var imported = MaterialLibraryStore.Import(csv);
+            Assert.Equal("Сталь 08пс", imported.Materials[0].Name);
+
+            var store = new MaterialLibraryStore(_dir, new FileLogger(Path.Combine(_dir, "logs")));
+            store.Save(imported); // XmlSerializer не принял бы \u0001
+            Assert.Equal("Сталь 08пс", store.Load().Materials[0].Name);
+        }
+
+        [Fact]
         public void Library_Csv_TooFewColumns_NamesLine()
         {
             var ex = Assert.Throws<FormatException>(() => MaterialLibraryStore.FromCsv("Наименование;Толщина\r\nСталь;2\r\n"));
